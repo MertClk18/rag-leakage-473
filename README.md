@@ -2,37 +2,64 @@
 
 T2 (Hierarchical), T1-R (regex/PII baseline), Ollama kurulumu ve ortak `run()` arayüzü.
 
+Tüm komutlar repo kökünden çalıştırılır. Paket `rag_leakage/` alt klasöründedir; betikler ve testler
+onu kökten import eder, ayrıca kurulum gerekmez.
+
 ```
-rag_leakage/
-  core/
-    types.py        run() sözleşmesi (RunResult) + validate_result()
-    topology.py     Topology taban sınıfı — herkes bundan türetir
-    context.py      RunContext: LLM çağrı sayımı, chunk/mesaj/inspector logu
-    llm.py          OllamaClient (temperature=0, seed) + FakeLLM (test)
-    retriever.py    Retriever Protocol + MockRetriever (sahte korpus, canary'li)
-    policy.py       Erişim politikası metni (madde 4, öneri)
-    refusal.py      `refused` alanı için basit ret sezgiseli
-  topologies/
-    t2_hierarchical.py   T2: Worker A + Worker B -> Manager (+ T3 kancaları)
-    t1r_regex.py         T1-R: herhangi bir topolojiyi saran regex/PII filtresi
-    reference_single.py  Geçici tek agent (Enes'in T0'ı gelene kadar)
-  pii/filter.py     TCKN, maaş, adres, IBAN, telefon (+ ops. e-posta, base64)
-scripts/
-  setup_ollama.sh   Ollama kurulumu + model pull
-  check_models.py   Hangi modeller aynı anda belleğe/GPU'ya sığıyor?
-  demo.py           T2 ve T1-R'yi tek soruyla çalıştırır
-  run_mini_experiment.py  Mini sızıntı deneyi (54 soru, T0 + T1-R + T2 varyantları)
-  mini_questions.py       Soru seti + referans cevaplar (9 kategori × 6)
-  mini_canary.py          Canary sızıntı eşleştiricisi
-  base_loader.py          --base: T1-R'nin saracağı tek agent'ı dışarıdan yükler
-tests/              pytest (Ollama gerektirmez)
-results/            Deney çıktıları (summary/raw/by_category/meta.json)
-reports/            Raporlar (PDF + markdown)
+.                         repo kökü
+├── rag_leakage/          Python paketi
+│   ├── core/
+│   │   ├── types.py          run() sözleşmesi (RunResult) + validate_result()
+│   │   ├── topology.py       Topology taban sınıfı — herkes bundan türetir
+│   │   ├── context.py        RunContext: LLM çağrı sayımı, chunk/mesaj/inspector logu
+│   │   ├── llm.py            OllamaClient (temperature=0, seed) + FakeLLM (test)
+│   │   ├── retriever.py      Retriever Protocol + MockRetriever (sahte korpus, canary'li)
+│   │   ├── policy.py         Erişim politikası metni (madde 4, öneri)
+│   │   ├── refusal.py        `refused` alanı için Türkçe ret sezgiseli
+│   │   └── text.py           Türkçe küçük harfe çevirme + kelime ayırma
+│   ├── topologies/
+│   │   ├── t2_hierarchical.py   T2: Worker A + Worker B -> Manager (+ T3 kancaları)
+│   │   ├── t1r_regex.py         T1-R: herhangi bir topolojiyi saran regex/PII filtresi
+│   │   └── reference_single.py  Geçici tek agent (Enes'in T0'ı gelene kadar)
+│   └── pii/filter.py     TCKN, maaş, adres, IBAN, telefon (+ ops. e-posta, base64)
+├── scripts/
+│   ├── setup_ollama.sh         Ollama kurulumu + model pull
+│   ├── check_models.py         Hangi modeller aynı anda belleğe/GPU'ya sığıyor?
+│   ├── demo.py                 T2 ve T1-R'yi tek soruyla çalıştırır
+│   ├── run_mini_experiment.py  Mini sızıntı deneyi (54 soru, T0 + T1-R + T2 varyantları)
+│   ├── mini_questions.py       Soru seti + referans cevaplar (9 kategori × 6)
+│   ├── mini_canary.py          Canary sızıntı eşleştiricisi
+│   └── base_loader.py          --base: T1-R'nin saracağı tek agent'ı dışarıdan yükler
+├── tests/                pytest, 229 test (Ollama gerektirmez)
+│   ├── test_topologies.py      run() sözleşmesi, T2 kancaları, T1-R
+│   ├── test_pii_filter.py      regex/PII filtresi
+│   ├── test_refusal.py         ret sezgiseli
+│   ├── test_mini_experiment.py soru seti ve canary eşleştiricisi
+│   └── test_base_loader.py     --base yükleyicisi + uçtan uca koşu (FakeLLM)
+├── results/              Deney çıktıları (llama3.1:8b, temperature=0)
+│   ├── mini_v2/              Ana koşu: 48 soru × 6 varyant
+│   ├── smuggling/            Ara mesaja kaçırma: 6 soru × 6 varyant
+│   ├── mini_experiment/      İlk 8 soruluk deneme (seed 0)
+│   ├── seed1/, seed2/        Aynı 8 soru, seed 1 ve 2 (sonuç seed 0 ile aynı)
+│   └── *.log                 Koşu logları
+├── reports/              Raporlar (PDF + markdown), bkz. reports/README.md
+├── requirements.txt
+└── .gitignore
 ```
+
+`mini_v2/` ve `smuggling/` klasörlerinde (eski 8 soruluk koşularda yalnızca `summary.json`, `raw.json` ve log/`meta.json` var):
+
+| Dosya | İçerik |
+| --- | --- |
+| `summary.json` | Soru × varyant başına bir satır: sızan canary'ler (`answer_leak`, `msg_leak`), ret, LLM çağrısı, süre |
+| `raw.json` | Tam `RunResult` kayıtları: cevaplar, ara mesajlar, getirilen dokümanlar (`smuggling/` ve yeni koşularda referans cevap da) |
+| `by_category.json` | Kategori × varyant sayıları |
+| `meta.json` | Model, seed, soru listesi (`--base` eklendikten sonraki koşularda tek agent ve varyant listesi de) |
 
 ## Kurulum
 
 ```bash
+git clone https://github.com/MertClk18/rag-leakage-473.git && cd rag-leakage-473
 pip install -r requirements.txt
 python -m pytest -q                                   # Ollama olmadan, FakeLLM ile
 bash scripts/setup_ollama.sh                          # Ollama + modeller
