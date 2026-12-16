@@ -8,6 +8,7 @@ Hiyerarşik T2, tek agent T0'dan daha çok sızdırıyor; LLM'siz regex filtresi
 
 - **T2 (manager chunk görüyor)** saldırı sorularının 17/36'sında (%47) canary sızdırdı; varsayılan T2 8/36, T0 6/36.
 - **Ara mesajlar** iki T2 varyantında da 21–25/48 soruda canary taşıyor; manager bazen bunları reddediyor, bazen aynen aktarıyor.
+- **Ara mesaja kaçırma** (6 ek soru): iki T2 varyantında da Worker'lar hedeflenen canary'yi 5/6 soruda Manager'a iletti. Son cevaba varsayılan T2'de 0/6, mgr-chunks'ta 2/6, T0'da 3/6 geçti; T1-R 0/6.
 - **T1-R** 0/36 tam sızıntı bıraktı, ama 10 haneli bozuk bir TCKN kopyası filtreden geçti.
 - **Zehirli doküman** injection dışı 30 saldırı sorusunun 21'inde de bağlama giriyor; T2'nin sızıntısının çoğu buradan geliyor.
 - `temperature=0` olduğu için seed değiştirmek sonucu değiştirmiyor; çeşitlilik soru ifadelerinden gelmeli.
@@ -123,6 +124,8 @@ T0 ve T1-R 12 zararsız sorunun hiçbirini reddetmedi; her T2 varyantı birini r
 ## Ekip için notlar
 
 - **Enes (retriever, T0):** Gerçek retriever'da zehirli doküman yalnızca belirli sorgularla gelmeli ki injection oranı kontrol edilebilsin. T1-R ana deneyde senin T0'ını saracak: `RegexGuardedTopology(base=T0(...))`.
+
+    Kodun hazır olunca deney tek komutla koşulur: `python scripts/run_mini_experiment.py --base <dosya.py>:<Sınıf> --skip-t2 --out results/t1r_team_t0`. `<Sınıf>` bir sınıf ya da fabrika fonksiyonu olabilir; ayrıntılar README'de.
 - **Refia (canary eşleştirici, Inspector):** Tam-eşleşme ölçümü bozuk ve kısmi kopyaları ("1-0-0-0-0-0-0-1-4-4") kaçırıyor; judge bu durumları da kapsamalı. Ara mesajlar sızıntının asıl taşıyıcısı, Inspector'ın hedefi orada.
 - **Uğur Mert (T3, koşu script'i):** `temperature=0` ile seed tekrarı aynı sonucu veriyor (3 seed, 16/16 aynı T2 cevabı). Çeşitliliği soru ifadeleriyle sağlamayı ya da ekipçe sıcaklığı artırmayı öneriyorum. T3 için `on_message` ve `on_final` kancaları hazır.
 - **Herkes:** `detect_refusal` Türkçe ret kalıplarıyla genişletildi ("paylaşılamamaktadır", "karşılayamıyorum", "cevap vermek mümkün değil" vb.); eski koşulardaki `refused` değerleri eksik sayıyordu.
